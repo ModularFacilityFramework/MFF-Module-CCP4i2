@@ -1,30 +1,36 @@
 -- This module's own tables. No migrations, ever - this file is the single
--- source of truth for this module's schema, edited directly (same rule as
--- mff-core's own App_backend/install/schema.sql). Every table MUST be
--- prefixed with module.manifest.json's tablePrefix ("ccp4i2_" here -
--- rename both together if you rename the module).
---
--- Imported by mff-core's own moduleDatabaseProvisioner.js, against this
--- module's own dedicated database (mff_module_<id>) created for it at
--- Install/Update time - see docs/coreApi.md's database section.
+-- source of truth for this module's schema, edited directly. Every table is
+-- prefixed with module.manifest.json's tablePrefix ("ccp4i2_").
 
-CREATE TABLE IF NOT EXISTS ccp4i2_things (
+-- One CCP4i2 project per (MFF project, user). CCP4i2 React is single-user, so
+-- each person has their own CCP4i2 (own database, own folders) and their own
+-- CCP4i2 project for each MFF project they use it in.
+CREATE TABLE IF NOT EXISTS ccp4i2_projects (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL,
+  mff_project_id BIGINT NOT NULL,
+  ccp4i2_project_id BIGINT NOT NULL,
+  ccp4i2_uuid VARCHAR(64) NULL,
   name VARCHAR(255) NOT NULL,
-  owner_id BIGINT NOT NULL,
+  directory VARCHAR(1024) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_owner_id (owner_id)
-  -- No FK to setup_users(id) here on purpose: this file is imported into this
-  -- module's own dedicated database (see above), which has no setup_users
-  -- table at all - that table lives in core's own database.
+  opened_at TIMESTAMP NULL,
+  UNIQUE KEY uq_user_project (user_id, mff_project_id),
+  KEY idx_mff_project (mff_project_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Backs PageAccessTab.js / pageAccessRoutes.js: which roles can see which of
--- this module's own tabs. A row's presence means that role has access to
--- that page_key - no row for a page means nobody but staff (who bypass this
--- check entirely via checkRole in pageAccessRoutes.js) can see it.
-CREATE TABLE IF NOT EXISTS ccp4i2_page_access (
-  page_key VARCHAR(100) NOT NULL,
-  role VARCHAR(50) NOT NULL,
-  PRIMARY KEY (page_key, role)
+-- Servers this backend started, so that after a backend restart (when their
+-- tokens are lost) they can be stopped through the helper.
+CREATE TABLE IF NOT EXISTS ccp4i2_servers (
+  user_id BIGINT PRIMARY KEY,
+  username VARCHAR(255) NOT NULL,
+  version VARCHAR(64) NULL,
+  started_at TIMESTAMP NULL,
+  last_used_at TIMESTAMP NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Facility settings set on the Settings tab (page `admin`).
+CREATE TABLE IF NOT EXISTS ccp4i2_settings (
+  name VARCHAR(64) PRIMARY KEY,
+  value VARCHAR(1024) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,0 +1,309 @@
+#!/usr/bin/python3 -I
+# mff-ccp4i2 helper: starts, stops and reports one user's CCP4i2 server
+# (Django + uvicorn from CCP4's ccp4-python), running as that user.
+#
+# Installed by root at /usr/local/libexec/mff-ccp4i2/ccp4i2-launch (root:root
+# 0755) and run by the MFF backend only as
+#
+#     /usr/bin/sudo -n -u <MFF username> -- /usr/local/libexec/mff-ccp4i2/ccp4i2-launch
+#
+# with no arguments and one JSON request line on standard input:
+#
+#     {"action": "start", "version": "3.1.0a112", "port": 41234, "token": "<64 hex>"}
+#     {"action": "stop"}
+#     {"action": "status"}
+#
+# It answers one JSON line on standard output. What it may run comes only from
+# the root-owned /etc/mff-ccp4i2/config.json:
+#
+#     {"ccp4_dir": "/path/to/ccp4-10",
+#      "backends": {"3.1.0a112": "/path/to/backend/3.1.0a112"}}
+#
+# Each backend folder is a `pip install --target` of ccp4i2 and its runtime
+# lock; it goes first on PYTHONPATH, so CCP4's own site-packages is not
+# changed. The server listens on 127.0.0.1 only and accepts only requests that
+# carry the token (CCP4i2's own LocalSessionAuthMiddleware). The token reaches
+# the server through its environment, never a command line. Run files and logs:
+# ~/.mff-ccp4i2/ (0700).
+import grp
+import json
+import os
+import pwd
+import re
+import secrets
+import signal
+import stat
+import subprocess
+import sys
+import time
+
+CONFIG = '/etc/mff-ccp4i2/config.json'
+MARKER = 'mff-ccp4i2-server'
+# Accounts in these groups would give whoever has their MFF username
+# administrator rights on the server, so they are refused (the backend's own
+# account, which already has those rights, is allowed).
+ADMIN_GROUPS = {'root', 'sudo', 'wheel', 'admin', 'adm', 'docker', 'lxd', 'libvirt',
+                'disk', 'shadow', 'domain admins', 'enterprise admins', 'schema admins'}
+VERSION_RE = re.compile(r'^[0-9A-Za-z][0-9A-Za-z.+-]{0,40}$')
+TOKEN_RE = re.compile(r'^[0-9a-f]{64}$')
+
+
+def answer(obj, code=0):
+    sys.stdout.write(json.dumps(obj) + '\n')
+    sys.stdout.flush()
+    sys.exit(code)
+
+
+def fail(message, **extra):
+    answer(dict({'ok': False, 'error': message}, **extra), 1)
+
+
+def check_identity():
+    uid = os.getuid()
+    if uid != os.geteuid():
+        fail('real and effective user differ')
+    try:
+        pw = pwd.getpwuid(uid)
+    except KeyError:
+        fail('this account has no passwd entry')
+    if uid == 0 or uid < 1000 or uid == 65534 or pw.pw_name == 'nobody':
+        fail('refused: root, system accounts and nobody cannot run CCP4i2 here')
+    caller = os.environ.get('SUDO_USER', '')
+    if pw.pw_name != caller:
+        names = set()
+        for gid in os.getgroups():
+            try:
+                names.add(grp.getgrgid(gid).gr_name.lower())
+            except KeyError:
+                pass
+        bad = sorted(names & ADMIN_GROUPS)
+        if bad:
+            fail('refused: this account is in an administrator group (%s)' % ', '.join(bad))
+    return pw
+
+
+def load_config():
+    try:
+        st = os.stat(CONFIG)
+    except FileNotFoundError:
+        fail('%s is missing' % CONFIG)
+    if st.st_uid != 0 or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        fail('%s must be owned by root and not writable by others' % CONFIG)
+    with open(CONFIG) as fh:
+        cfg = json.load(fh)
+    ccp4 = cfg.get('ccp4_dir')
+    backends = cfg.get('backends')
+    if not isinstance(ccp4, str) or not os.path.isabs(ccp4) or not isinstance(backends, dict):
+        fail('%s needs "ccp4_dir" (absolute) and "backends" (object)' % CONFIG)
+    return os.path.realpath(ccp4), backends
+
+
+def run_dir(pw):
+    d = os.path.join(pw.pw_dir, '.mff-ccp4i2')
+    if os.path.islink(d):
+        fail('%s is a symbolic link' % d)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    st = os.lstat(d)
+    if st.st_uid != pw.pw_uid or not stat.S_ISDIR(st.st_mode):
+        fail('%s is not a folder owned by this account' % d)
+    os.chmod(d, 0o700)
+    return d
+
+
+def read_state(d):
+    try:
+        with open(os.path.join(d, 'server.json')) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def write_private(path, text):
+    tmp = '%s.%d.tmp' % (path, os.getpid())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'w') as fh:
+        fh.write(text)
+    os.replace(tmp, path)
+
+
+def our_process(pid, uid):
+    """True when pid is this account's CCP4i2 server started by this helper."""
+    try:
+        if os.stat('/proc/%d' % pid).st_uid != uid:
+            return False
+        with open('/proc/%d/cmdline' % pid, 'rb') as fh:
+            cmd = fh.read().decode('utf-8', 'replace')
+        with open('/proc/%d/environ' % pid, 'rb') as fh:
+            env = fh.read().split(b'\0')
+    except OSError:
+        return False
+    return (b'MFF_CCP4I2_SERVER=1' in env) and ('uvicorn' in cmd or MARKER in cmd)
+
+
+def status(pw, d):
+    state = read_state(d)
+    if not state or not isinstance(state.get('pid'), int):
+        return {'ok': True, 'running': False}
+    if not our_process(state['pid'], pw.pw_uid):
+        return {'ok': True, 'running': False}
+    return {'ok': True, 'running': True, 'pid': state['pid'], 'port': state.get('port'),
+            'version': state.get('version'), 'started': state.get('started')}
+
+
+def stop(pw, d):
+    st = status(pw, d)
+    if not st.get('running'):
+        return {'ok': True, 'running': False, 'stopped': False}
+    pid = st['pid']
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    for _ in range(100):
+        if not our_process(pid, pw.pw_uid):
+            break
+        time.sleep(0.1)
+    else:
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    try:
+        os.unlink(os.path.join(d, 'server.json'))
+    except FileNotFoundError:
+        pass
+    return {'ok': True, 'running': False, 'stopped': True}
+
+
+def django_secret(d):
+    path = os.path.join(d, 'django-secret')
+    try:
+        with open(path) as fh:
+            value = fh.read().strip()
+        if len(value) >= 40:
+            return value
+    except OSError:
+        pass
+    value = secrets.token_urlsafe(50)
+    write_private(path, value)
+    return value
+
+
+SERVER_SCRIPT = r'''
+. "$CCP4/bin/ccp4.setup-sh" >/dev/null 2>&1 || { echo "cannot source $CCP4/bin/ccp4.setup-sh"; exit 3; }
+export PYTHONPATH="$MFF_CCP4I2_BACKEND"
+cd "$HOME" || exit 3
+echo "== migrate $(date '+%d/%m/%Y %H:%M:%S')"
+ccp4-python -m django migrate --noinput || exit 4
+echo "== uvicorn on 127.0.0.1:$MFF_CCP4I2_PORT"
+exec ccp4-python -m uvicorn ccp4i2.config.asgi:application --host 127.0.0.1 --port "$MFF_CCP4I2_PORT" --workers 2 --ws none --log-level warning --no-server-header
+'''
+
+
+def start(pw, d, req):
+    version = req.get('version')
+    port = req.get('port')
+    token = req.get('token')
+    if not isinstance(version, str) or not VERSION_RE.match(version):
+        fail('bad version')
+    if not isinstance(port, int) or isinstance(port, bool) or not 1024 <= port <= 65535:
+        fail('bad port')
+    if not isinstance(token, str) or not TOKEN_RE.match(token):
+        fail('bad token')
+    ccp4, backends = load_config()
+    backend = backends.get(version)
+    if not isinstance(backend, str) or not os.path.isabs(backend):
+        fail('version %s is not allowed in %s' % (version, CONFIG))
+    backend = os.path.realpath(backend)
+    if not os.path.isfile(os.path.join(backend, 'ccp4i2', '__init__.py')):
+        fail('no ccp4i2 package in %s' % backend)
+    if not os.path.isfile(os.path.join(ccp4, 'bin', 'ccp4.setup-sh')):
+        fail('no bin/ccp4.setup-sh in %s' % ccp4)
+
+    current = status(pw, d)
+    if current.get('running'):
+        if current.get('version') == version:
+            current['already'] = True
+            return current
+        stop(pw, d)
+
+    env = {
+        'HOME': pw.pw_dir, 'USER': pw.pw_name, 'LOGNAME': pw.pw_name,
+        'SHELL': pw.pw_shell or '/bin/sh', 'LANG': 'C.UTF-8',
+        'PATH': '/usr/local/bin:/usr/bin:/bin',
+        'CCP4': ccp4,
+        'MFF_CCP4I2_BACKEND': backend,
+        'MFF_CCP4I2_PORT': str(port),
+        'MFF_CCP4I2_SERVER': '1',
+        'DJANGO_SETTINGS_MODULE': 'ccp4i2.config.settings',
+        'DEBUG': 'False',
+        'SECRET_KEY': django_secret(d),
+        'ALLOWED_HOSTS': '127.0.0.1,localhost',
+        'CCP4I2_LOCAL_SESSION_TOKEN': token,
+        'CCP4I2_LOCAL_USER_EMAIL': '%s@ccp4i2.invalid' % re.sub(r'[^A-Za-z0-9._-]', '_', pw.pw_name),
+        'CCP4I2_JOB_TARGET': 'local',
+        'MPLBACKEND': 'Agg',
+        'PYTHONUNBUFFERED': '1',
+    }
+    log_path = os.path.join(d, 'server.log')
+    if os.path.exists(log_path) and os.path.getsize(log_path) > 5 * 1024 * 1024:
+        os.replace(log_path, log_path + '.1')
+    log_fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
+    null_fd = os.open(os.devnull, os.O_RDONLY)
+    proc = subprocess.Popen(
+        ['/bin/bash', '--noprofile', '--norc', '-c', SERVER_SCRIPT, MARKER],
+        stdin=null_fd, stdout=log_fd, stderr=log_fd, env=env, cwd=pw.pw_dir,
+        start_new_session=True, close_fds=True)
+    os.close(log_fd)
+    os.close(null_fd)
+    started = time.strftime('%Y-%m-%dT%H:%M:%S%z')
+    write_private(os.path.join(d, 'server.json'),
+                  json.dumps({'pid': proc.pid, 'port': port, 'version': version, 'started': started}))
+    time.sleep(1.0)
+    if proc.poll() is not None:
+        tail = ''
+        try:
+            with open(log_path, errors='replace') as fh:
+                tail = fh.read()[-2000:]
+        except OSError:
+            pass
+        fail('the server stopped at once (exit %s)' % proc.returncode, log=tail)
+    return {'ok': True, 'running': True, 'pid': proc.pid, 'port': port, 'version': version,
+            'started': started}
+
+
+def main():
+    os.umask(0o077)
+    if len(sys.argv) != 1:
+        fail('no arguments are accepted')
+    pw = check_identity()
+    line = sys.stdin.readline(4096)
+    try:
+        req = json.loads(line)
+    except ValueError:
+        fail('the request is not JSON')
+    if not isinstance(req, dict):
+        fail('the request is not an object')
+    d = run_dir(pw)
+    action = req.get('action')
+    if action == 'status':
+        answer(status(pw, d))
+    elif action == 'stop':
+        answer(stop(pw, d))
+    elif action == 'start':
+        answer(start(pw, d, req))
+    elif action == 'log':
+        try:
+            with open(os.path.join(d, 'server.log'), errors='replace') as fh:
+                fh.seek(0, 2)
+                size = fh.tell()
+                fh.seek(max(0, size - 8000))
+                answer({'ok': True, 'log': fh.read()})
+        except OSError:
+            answer({'ok': True, 'log': ''})
+    else:
+        fail('unknown action')
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,6 @@
+{
+  "ccp4_dir": "/path/to/ccp4-10",
+  "backends": {
+    "3.1.0a112": "/path/to/ccp4i2-backend/3.1.0a112"
+  }
+}

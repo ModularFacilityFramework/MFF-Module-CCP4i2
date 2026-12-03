@@ -20,3 +20,6 @@ coverage/
 CLAUDE.md
 CLAUDE.local.md
 .claude/
+
+# CCP4i2 app unpacked by the module
+.app-cache/

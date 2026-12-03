@@ -1,0 +1,5 @@
+# /etc/sudoers.d/mff-ccp4i2 (root:root 0440; check with visudo -cf).
+# The account that runs MFF's backend may run the CCP4i2 helper, with no
+# arguments, as any member of the users' group. Replace "mffbackend" with that
+# account and "%ccp4i2users" with the group of the people who use CCP4i2.
+mffbackend ALL=(%ccp4i2users) NOPASSWD: /usr/local/libexec/mff-ccp4i2/ccp4i2-launch ""

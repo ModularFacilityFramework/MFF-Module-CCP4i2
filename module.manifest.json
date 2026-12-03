@@ -1,9 +1,28 @@
 {
   "id": "ccp4i2",
   "label": "CCP4i2",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "tablePrefix": "ccp4i2_",
   "mountPath": "/ccp4i2",
   "backendEntry": "backend/index.js",
-  "frontendEntry": "frontend/index.js"
+  "frontendEntry": "frontend/index.js",
+  "requires": [
+    "science"
+  ],
+  "identifiedRoutes": [
+    {
+      "path": "/app"
+    }
+  ],
+  "pages": [
+    {
+      "key": "run",
+      "label": "Use CCP4i2",
+      "openByDefault": true
+    },
+    {
+      "key": "admin",
+      "label": "CCP4i2 settings (administrators)"
+    }
+  ]
 }
