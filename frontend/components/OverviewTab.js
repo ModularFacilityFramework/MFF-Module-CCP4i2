@@ -15,7 +15,7 @@ function OverviewTab({ coreApi }) {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/example/things')
+    api.get('/ccp4i2/things')
       .then(res => setThings(res.data))
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));

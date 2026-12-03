@@ -17,7 +17,7 @@ module.exports = function buildRouter(coreApi) {
     try {
       conn = await coreApi.pool.getConnection();
       const roles = await coreApi.listRoles();
-      const rows = await conn.query('SELECT page_key, role FROM example_page_access');
+      const rows = await conn.query('SELECT page_key, role FROM ccp4i2_page_access');
       const access = {};
       for (const page of KNOWN_PAGES) access[page.key] = [];
       for (const row of rows) {
@@ -41,12 +41,12 @@ module.exports = function buildRouter(coreApi) {
       conn = await coreApi.pool.getConnection();
       const validRoles = await coreApi.listRoles();
       await conn.beginTransaction();
-      await conn.query('DELETE FROM example_page_access');
+      await conn.query('DELETE FROM ccp4i2_page_access');
       for (const page of KNOWN_PAGES) {
         const requestedRoles = Array.isArray(access[page.key]) ? access[page.key] : [];
         for (const role of requestedRoles) {
           if (!validRoles.includes(role)) continue;
-          await conn.query('INSERT INTO example_page_access (page_key, role) VALUES (?, ?)', [page.key, role]);
+          await conn.query('INSERT INTO ccp4i2_page_access (page_key, role) VALUES (?, ?)', [page.key, role]);
         }
       }
       await conn.commit();

@@ -7,13 +7,13 @@ const express = require('express');
 module.exports = function buildRouter(coreApi) {
   const router = express.Router();
 
-  // GET /api/example/things - any authenticated user
+  // GET /api/ccp4i2/things - any authenticated user
   router.get('/things', coreApi.authenticateToken, async (req, res) => {
     let conn;
     try {
       conn = await coreApi.pool.getConnection();
       const rows = await conn.query(
-        'SELECT id, name, owner_id, created_at FROM example_things WHERE owner_id = ? ORDER BY created_at DESC',
+        'SELECT id, name, owner_id, created_at FROM ccp4i2_things WHERE owner_id = ? ORDER BY created_at DESC',
         [req.user.id]
       );
       res.json(rows);
@@ -24,7 +24,7 @@ module.exports = function buildRouter(coreApi) {
     }
   });
 
-  // POST /api/example/things - staff-only example (checkRole gate)
+  // POST /api/ccp4i2/things - staff-only example (checkRole gate)
   router.post('/things', coreApi.authenticateToken, coreApi.checkRole(['developer', 'administrator']), async (req, res) => {
     const { name } = req.body;
     if (!name) return res.status(400).json({ error: 'name is required' });
@@ -33,7 +33,7 @@ module.exports = function buildRouter(coreApi) {
     try {
       conn = await coreApi.pool.getConnection();
       const result = await conn.query(
-        'INSERT INTO example_things (name, owner_id) VALUES (?, ?)',
+        'INSERT INTO ccp4i2_things (name, owner_id) VALUES (?, ?)',
         [name, req.user.id]
       );
       // coreApi.pool is created with bigIntAsNumber/insertIdAsNumber (matching

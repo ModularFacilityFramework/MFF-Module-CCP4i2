@@ -1,9 +1,9 @@
 {
-  "id": "example",
-  "label": "Example Module",
-  "version": "0.1.30",
-  "tablePrefix": "example_",
-  "mountPath": "/example",
+  "id": "ccp4i2",
+  "label": "CCP4i2",
+  "version": "0.1.2",
+  "tablePrefix": "ccp4i2_",
+  "mountPath": "/ccp4i2",
   "backendEntry": "backend/index.js",
   "frontendEntry": "frontend/index.js"
 }
