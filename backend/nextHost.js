@@ -7,6 +7,9 @@
 //
 // No user data passes through this server: the module sends CCP4i2's API
 // calls (/api/proxy/ccp4i2/...) to each user's own Django server itself.
+// It answers only requests that carry the key the module gave it
+// (MFF_CCP4I2_NEXT_KEY), so other accounts on the machine cannot use it.
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -16,6 +19,17 @@ const port = Number(portText);
 if (!appDir || !Number.isInteger(port) || port < 1024 || port > 65535) {
   console.error('usage: node nextHost.js <extracted app folder> <port>');
   process.exit(2);
+}
+const KEY_HEADER = 'x-mff-ccp4i2-key';
+const key = Buffer.from(process.env.MFF_CCP4I2_NEXT_KEY || '');
+delete process.env.MFF_CCP4I2_NEXT_KEY;
+if (key.length < 32) {
+  console.error('nextHost.js: MFF_CCP4I2_NEXT_KEY is missing');
+  process.exit(2);
+}
+function fromModule(req) {
+  const given = Buffer.from(String(req.headers[KEY_HEADER] || ''));
+  return given.length === key.length && crypto.timingSafeEqual(given, key);
 }
 const rendererDir = path.resolve(appDir, 'renderer');
 const publicDir = path.join(rendererDir, 'public');
@@ -88,6 +102,13 @@ function servePublic(req, res) {
   const handle = app.getRequestHandler();
   await app.prepare();
   const server = http.createServer((req, res) => {
+    if (!fromModule(req)) {
+      res.statusCode = 403;
+      res.end();
+      return;
+    }
+    delete req.headers[KEY_HEADER];
+    delete req.headers['x-backend-url'];
     if (servePublic(req, res)) return;
     handle(req, res).catch((err) => {
       console.error('[ccp4i2 next] request failed:', err && err.message);

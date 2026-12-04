@@ -1,6 +1,7 @@
 // The one shared CCP4i2 Next.js server (pages and static files), run as a
 // child of the MFF backend from an unpacked copy of the app. Unpacks the app
 // the first time a version is needed.
+const crypto = require('crypto');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
@@ -49,11 +50,17 @@ function createNextServer({ log = console } = {}) {
 
   async function startChild(dir, version) {
     const port = await freePort();
+    // The web server answers only requests that carry this key, so only this
+    // process can use it, not other accounts on the same machine.
+    const key = crypto.randomBytes(32).toString('hex');
     const child = spawn(process.execPath, [path.join(__dirname, '..', 'nextHost.js'), dir, String(port)], {
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { PATH: process.env.PATH || '/usr/bin:/bin', HOME: process.env.HOME || '/', NODE_ENV: 'production', LANG: 'C.UTF-8' }
+      env: {
+        PATH: process.env.PATH || '/usr/bin:/bin', HOME: process.env.HOME || '/', NODE_ENV: 'production', LANG: 'C.UTF-8',
+        MFF_CCP4I2_NEXT_KEY: key
+      }
     });
-    const entry = { version, port, child, ready: false, dir };
+    const entry = { version, port, key, child, ready: false, dir };
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('the CCP4i2 web server did not start within 120 s')), 120000);
       let out = '';
@@ -81,7 +88,7 @@ function createNextServer({ log = console } = {}) {
 
   // ensure(app, cacheDir) -> { port, version }. app from settings.appInfo().
   async function ensure(app, cacheDir) {
-    if (current && current.ready && current.version === app.version) return { port: current.port, version: current.version };
+    if (current && current.ready && current.version === app.version) return { port: current.port, key: current.key, version: current.version };
     if (starting) return starting;
     starting = (async () => {
       try {
@@ -89,7 +96,7 @@ function createNextServer({ log = console } = {}) {
         if (current && current.version !== app.version) stop();
         current = await startChild(dir, app.version);
         lastError = null;
-        return { port: current.port, version: current.version };
+        return { port: current.port, key: current.key, version: current.version };
       } catch (err) {
         lastError = err.message;
         throw err;
@@ -101,7 +108,7 @@ function createNextServer({ log = console } = {}) {
   }
 
   function target() {
-    return current && current.ready ? { port: current.port, version: current.version } : null;
+    return current && current.ready ? { port: current.port, key: current.key, version: current.version } : null;
   }
 
   function stop() {

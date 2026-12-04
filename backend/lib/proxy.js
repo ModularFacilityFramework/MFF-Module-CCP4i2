@@ -9,9 +9,10 @@ const { rewriteText, isRewritable, rewriteLocation } = require('./rewrite');
 
 const HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te',
   'trailer', 'transfer-encoding', 'upgrade', 'host']);
-// Never passed to either server: MFF's own credentials and cookies, and the
-// header with which CCP4i2's Next proxy route would fetch any URL it names.
-const DROP_REQUEST = new Set(['cookie', 'authorization', 'x-backend-url', 'x-forwarded-for',
+// Never passed to either server: MFF's own credentials and cookies, and
+// headers the app does not need.
+const NEXT_KEY_HEADER = 'x-mff-ccp4i2-key';
+const DROP_REQUEST = new Set(['cookie', 'authorization', 'x-backend-url', NEXT_KEY_HEADER, 'x-forwarded-for',
   'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'forwarded', 'accept-encoding',
   'content-length', 'x-ms-client-principal', 'x-ms-client-principal-id', 'x-ms-client-principal-name',
   'x-ms-token-aad-access-token', 'x-ms-token-aad-id-token']);
@@ -264,6 +265,7 @@ function createProxy({ prefix, nextTarget, userServer, log = console }) {
       sendBuffer(req, res, 200, { ...hit.headers }, hit.body);
       return;
     }
+    headers[NEXT_KEY_HEADER] = next.key;
     forward(req, res, { port: next.port, path: upstreamPath, headers, isDjango: false, cacheKey });
   };
 }
