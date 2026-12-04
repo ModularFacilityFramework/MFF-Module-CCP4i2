@@ -75,6 +75,15 @@ module.exports = function register(coreApi) {
     nextTarget: () => nextServer.target(),
     userServer: async (req) => {
       if (!req.user || !req.user.username) throw new Error('Not signed in.');
+      // The frame's cookie lasts up to 12 h: before starting a server for it,
+      // check that the account may still use CCP4i2.
+      const cur = servers.raw(req.user.id);
+      if (!cur || cur.state !== 'running') {
+        if (!(await userAllowed(req.user.id, req.user.username))) {
+          sessions.endUser(Number(req.user.id));
+          throw new Error('You can no longer use CCP4i2.');
+        }
+      }
       return servers.ensure(req.user);
     },
     log
@@ -292,7 +301,14 @@ module.exports = function register(coreApi) {
     if (sweeping) return;
     sweeping = true;
     try {
-      await servers.sweep({ idleHours: await idleHours(), userAllowed });
+      await servers.sweep({
+        idleHours: await idleHours(),
+        userAllowed: async (userId, username) => {
+          const ok = await userAllowed(userId, username);
+          if (!ok) sessions.endUser(Number(userId));
+          return ok;
+        }
+      });
     } catch (err) {
       log.error(`[ccp4i2] sweep: ${err.message}`);
     } finally {
