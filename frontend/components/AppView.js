@@ -6,12 +6,14 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import manifest from '../../module.manifest.json';
 import { button, empty, errorText, loading, notice } from './styles';
+import helpComponents from './help';
 
 const MAX_PATHS = 50;
 const validPaths = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
 export default function AppView({ coreApi, selection, setActions }) {
   const { api, usePageState } = coreApi;
+  const { HelpTip, module } = helpComponents(coreApi);
   const [paths, setPaths] = usePageState(`${manifest.id}.main.paths`, {}, validPaths);
   const [state, setState] = useState({ phase: 'idle' });
   const [isolated, setIsolated] = useState(true);
@@ -137,16 +139,19 @@ export default function AppView({ coreApi, selection, setActions }) {
   useEffect(() => {
     if (state.phase === 'ready') {
       setActions(
-        <button type="button" style={{ ...button, margin: '3px 6px', padding: '2px 10px' }} onClick={openOwnTab}
-          title="Open CCP4i2 in its own browser tab">
-          Open in its own tab
-        </button>
+        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+          <button type="button" style={{ ...button, margin: '3px 6px', padding: '2px 10px' }} onClick={openOwnTab}
+            title="Open CCP4i2 in its own browser tab">
+            Open in its own tab
+          </button>
+          <HelpTip module={module} tab="ccp4i2" tipKey="open_own_tab" anchor="open-in-own-tab" />
+        </span>
       );
     } else {
       setActions(null);
     }
     return () => setActions(null);
-  }, [state.phase, openOwnTab, setActions]);
+  }, [state.phase, openOwnTab, setActions, HelpTip, module]);
 
   if (!selection || !selection.ready) return null;
   if (!projectId) return <div style={empty}>Choose a project in the project picker above.</div>;
@@ -155,7 +160,8 @@ export default function AppView({ coreApi, selection, setActions }) {
     <div ref={boxRef} style={{ display: 'flex', flexDirection: 'column', height }}>
       {state.phase === 'starting' && (
         <div style={loading}>
-          Starting your CCP4i2{state.elapsed ? ` (${state.elapsed} s)` : ''}... The first start sets up your CCP4i2 database and can take a minute.
+          Starting your CCP4i2{state.elapsed ? ` (${state.elapsed} s)` : ''}... The first start sets up your CCP4i2 database and can take a minute.{' '}
+          <HelpTip module={module} tab="ccp4i2" tipKey="starting" anchor="ccp4i2-tab" />
         </div>
       )}
       {state.phase === 'error' && (
@@ -166,11 +172,17 @@ export default function AppView({ coreApi, selection, setActions }) {
       )}
       {state.phase === 'ready' && (
         <>
-          {state.notice && <div style={notice}>{state.notice}</div>}
+          {state.notice && (
+            <div style={notice}>
+              {state.notice}{' '}
+              <HelpTip module={module} tab="ccp4i2" tipKey="read_only_notice" anchor="read-only-projects" />
+            </div>
+          )}
           {!isolated && (
             <div style={notice}>
               The 3D viewer (Moorhen) inside CCP4i2 needs CCP4i2 in its own tab in this browser.{' '}
-              <button type="button" style={button} onClick={openOwnTab}>Open in its own tab</button>
+              <button type="button" style={button} onClick={openOwnTab}>Open in its own tab</button>{' '}
+              <HelpTip module={module} tab="ccp4i2" tipKey="moorhen_notice" anchor="moorhen" />
             </div>
           )}
           <iframe

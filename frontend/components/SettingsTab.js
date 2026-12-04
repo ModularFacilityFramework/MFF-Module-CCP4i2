@@ -3,6 +3,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import manifest from '../../module.manifest.json';
 import { button, chip, dangerButton, errorText, loading, muted, panel, primaryButton, table, td, th } from './styles';
+import helpComponents from './help';
+
+const title = { fontWeight: 600, fontSize: 14, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 };
 
 const STATE_CHIP = { running: 'ok', starting: 'warn', error: 'danger' };
 
@@ -13,6 +16,8 @@ function ServerChip({ server }) {
 
 function MyServer({ coreApi }) {
   const { api, usePageState, dates } = coreApi;
+  const { HelpIcon, HelpTip, module } = helpComponents(coreApi);
+  const tip = (tipKey, text) => <HelpTip module={module} tab="ccp4i2" tipKey={tipKey} anchor="settings-tab">{text}</HelpTip>;
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -65,7 +70,7 @@ function MyServer({ coreApi }) {
   const s = status && status.server;
   return (
     <div style={panel}>
-      <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Your CCP4i2</div>
+      <div style={title}>Your CCP4i2 <HelpIcon module={module} page="ccp4i2" anchor="settings-tab" label="Your CCP4i2" /></div>
       {error && <div style={errorText}>{error}</div>}
       {status && (
         <>
@@ -77,16 +82,22 @@ function MyServer({ coreApi }) {
           </p>
           <table style={table}>
             <tbody>
-              <tr><td style={td}>State</td><td style={td}><ServerChip server={s} />{s && s.error ? <span style={{ ...errorText, marginLeft: 8 }}>{s.error}</span> : null}</td></tr>
-              <tr><td style={td}>CCP4i2 version</td><td style={td}>{status.appVersion || '-'} (backend {status.backendVersion || '-'})</td></tr>
-              <tr><td style={td}>Started</td><td style={td}>{s && s.startedAt ? dates.formatDateTime(s.startedAt) : '-'}</td></tr>
-              <tr><td style={td}>Last used</td><td style={td}>{s && s.lastUsed ? dates.formatDateTime(s.lastUsed) : '-'}</td></tr>
+              <tr><td style={td}>{tip('server_state', 'State')}</td><td style={td}><ServerChip server={s} />{s && s.error ? <span style={{ ...errorText, marginLeft: 8 }}>{s.error}</span> : null}</td></tr>
+              <tr><td style={td}>{tip('version', 'CCP4i2 version')}</td><td style={td}>{status.appVersion || '-'} (backend {status.backendVersion || '-'})</td></tr>
+              <tr><td style={td}>{tip('started', 'Started')}</td><td style={td}>{s && s.startedAt ? dates.formatDateTime(s.startedAt) : '-'}</td></tr>
+              <tr><td style={td}>{tip('last_used', 'Last used')}</td><td style={td}>{s && s.lastUsed ? dates.formatDateTime(s.lastUsed) : '-'}</td></tr>
             </tbody>
           </table>
           <div style={{ marginTop: 10 }}>
-            <button type="button" style={{ ...primaryButton, marginLeft: 0 }} disabled={busy || !status.ready || (s && s.state === 'running')} onClick={() => act('/server/start')}>Start</button>
-            <button type="button" style={dangerButton} disabled={busy || !s} onClick={() => act('/server/stop')}>Stop</button>
-            <button type="button" style={button} onClick={() => setShowLog(!showLog)}>{showLog ? 'Hide log' : 'Show log'}</button>
+            <HelpTip module={module} tab="ccp4i2" tipKey="start" anchor="settings-tab">
+              <button type="button" style={{ ...primaryButton, marginLeft: 0 }} disabled={busy || !status.ready || (s && s.state === 'running')} onClick={() => act('/server/start')}>Start</button>
+            </HelpTip>
+            <HelpTip module={module} tab="ccp4i2" tipKey="stop" anchor="settings-tab">
+              <button type="button" style={dangerButton} disabled={busy || !s} onClick={() => act('/server/stop')}>Stop</button>
+            </HelpTip>
+            <HelpTip module={module} tab="ccp4i2" tipKey="log" anchor="problems">
+              <button type="button" style={button} onClick={() => setShowLog(!showLog)}>{showLog ? 'Hide log' : 'Show log'}</button>
+            </HelpTip>
           </div>
           {showLog && (
             <pre style={{ marginTop: 10, maxHeight: 300, overflow: 'auto', fontSize: 11, background: 'var(--surface-alt)', padding: 8, borderRadius: 4, whiteSpace: 'pre-wrap' }}>
@@ -111,6 +122,8 @@ function Check({ ok, children }) {
 function Facility({ coreApi }) {
   const { api, usePageState, useSortedRows, dates } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const { HelpIcon, HelpTip, module } = helpComponents(coreApi);
+  const tip = (tipKey, text, anchor) => <HelpTip module={module} tab="admin" tipKey={tipKey} anchor={anchor}>{text}</HelpTip>;
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [draft, setDraft, resetDraft] = usePageState(`${manifest.id}.settings.idleDraft`, null, (v) => v === null || typeof v === 'string');
@@ -162,7 +175,7 @@ function Facility({ coreApi }) {
   return (
     <>
       <div style={panel}>
-        <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Facility setup</div>
+        <div style={title}>{tip('setup_checks', 'Facility setup', 'facility-setup')} <HelpIcon module={module} page="admin" anchor="facility-setup" label="Facility setup" /></div>
         {error && <div style={errorText}>{error}</div>}
         <table style={table}>
           <tbody>
@@ -185,7 +198,7 @@ function Facility({ coreApi }) {
         </table>
         <p style={muted}>The sudo rule is proved only by starting a server.</p>
         <div style={{ marginTop: 12 }}>
-          <label htmlFor="ccp4i2-idle" style={{ fontSize: 13 }}>Stop a server after this many hours without use (0 = never): </label>
+          <label htmlFor="ccp4i2-idle" style={{ fontSize: 13 }}>{tip('idle_hours', 'Stop a server after this many hours without use (0 = never)', 'idle-stop')}: </label>
           <input id="ccp4i2-idle" type="number" min="0" max="720" value={idleValue} onChange={(e) => setDraft(e.target.value)}
             style={{ width: 70, padding: '3px 6px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 4, background: 'var(--surface)', color: 'var(--ink)' }} />
           <button type="button" style={primaryButton} disabled={saving || draft === null} onClick={save}>Save</button>
@@ -193,7 +206,7 @@ function Facility({ coreApi }) {
       </div>
 
       <div style={panel}>
-        <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Settings in core's App_backend/.env</div>
+        <div style={title}>{tip('env_keys', "Settings in core's App_backend/.env", 'env-settings')} <HelpIcon module={module} page="admin" anchor="env-settings" label="Settings in core's .env" /></div>
         <table style={table}>
           <thead>
             <tr>
@@ -215,16 +228,16 @@ function Facility({ coreApi }) {
       </div>
 
       <div style={panel}>
-        <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Running servers</div>
+        <div style={title}>Running servers <HelpIcon module={module} page="admin" anchor="running-servers" label="Running servers" /></div>
         {servers.length === 0 ? <div style={muted}>None.</div> : (
           <table style={table}>
             <thead>
               <tr>
-                <SortHeader table={serverTable} column="person" style={th}>Person</SortHeader>
-                <SortHeader table={serverTable} column="state" style={th}>State</SortHeader>
-                <SortHeader table={serverTable} column="version" style={th}>Version</SortHeader>
-                <SortHeader table={serverTable} column="started" style={th}>Started</SortHeader>
-                <SortHeader table={serverTable} column="lastUsed" style={th}>Last used</SortHeader>
+                <SortHeader table={serverTable} column="person" label="Person" style={th}>{tip('servers_person', 'Person', 'running-servers')}</SortHeader>
+                <SortHeader table={serverTable} column="state" label="State" style={th}>{tip('servers_state', 'State', 'running-servers')}</SortHeader>
+                <SortHeader table={serverTable} column="version" label="Version" style={th}>{tip('servers_version', 'Version', 'running-servers')}</SortHeader>
+                <SortHeader table={serverTable} column="started" label="Started" style={th}>{tip('servers_started', 'Started', 'running-servers')}</SortHeader>
+                <SortHeader table={serverTable} column="lastUsed" label="Last used" style={th}>{tip('servers_last_used', 'Last used', 'running-servers')}</SortHeader>
                 <th style={th}>Actions</th>
               </tr>
             </thead>
@@ -236,7 +249,11 @@ function Facility({ coreApi }) {
                   <td style={td}>{r.version || '-'}</td>
                   <td style={td}>{r.startedAt ? dates.formatDateTime(r.startedAt) : '-'}</td>
                   <td style={td}>{r.lastUsed ? dates.formatDateTime(r.lastUsed) : '-'}</td>
-                  <td style={td}><button type="button" style={{ ...dangerButton, marginLeft: 0 }} onClick={() => stopServer(r.userId)}>Stop</button></td>
+                  <td style={td}>
+                    <HelpTip module={module} tab="admin" tipKey="servers_stop" anchor="running-servers">
+                      <button type="button" style={{ ...dangerButton, marginLeft: 0 }} onClick={() => stopServer(r.userId)}>Stop</button>
+                    </HelpTip>
+                  </td>
                 </tr>
               ))}
             </tbody>
