@@ -228,6 +228,10 @@ function createUserServers({ getHelperPath, getVersion, pool, log = console }) {
       return s;
     }
     if (s && s.promise) return s.promise;
+    if (s && s.username && s.username !== user.username) {
+      // The MFF username changed: the old server runs as the old account.
+      await stop(user.id, s.username, 'MFF username changed');
+    }
     s = { userId: user.id, username: user.username, state: 'starting', startedAt: Date.now(), lastUsed: Date.now() };
     servers.set(user.id, s);
     const entry = s;

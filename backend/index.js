@@ -101,6 +101,19 @@ module.exports = function register(coreApi) {
   if (typeof coreApi.onUserSignOut === 'function') {
     coreApi.onUserSignOut(async ({ userId }) => sessions.endUser(Number(userId)));
   }
+  // CCP4i2 runs as the server account named like the MFF username. After a
+  // rename, stop the server that runs as the old account and end the frame's
+  // sessions; the next start uses the account with the new name.
+  if (typeof coreApi.onUsernameChange === 'function') {
+    coreApi.onUsernameChange(async ({ userId, from, dryRun }) => {
+      if (dryRun) return undefined;
+      const id = Number(userId);
+      sessions.endUser(id);
+      const s = servers.raw(id);
+      if (s) await servers.stop(id, s.username || from, 'MFF username changed');
+      return undefined;
+    });
+  }
 
   const router = express.Router();
 
