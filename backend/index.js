@@ -148,8 +148,12 @@ module.exports = function register(coreApi) {
 
   // --- the MFF page's own API (core's token) ---------------------------------
   const auth = coreApi.authenticateToken;
+  // Look: the page at any level. Change: write on that page (core v0.1.329;
+  // an older core ignores the level).
   const run = coreApi.requirePage('run');
+  const runWrite = coreApi.requirePage('run', { level: 'write' });
   const admin = coreApi.requirePage('admin');
+  const adminWrite = coreApi.requirePage('admin', { level: 'write' });
   const refuseViewAs = (req, res, next) => (req.user && req.user.viewAs
     ? res.status(403).json({ error: 'Not available while viewing as another user.' })
     : next());
@@ -171,7 +175,7 @@ module.exports = function register(coreApi) {
 
   // Start (or reuse) the user's server and the web server; answers at once
   // while they start, so the page polls /status.
-  router.post('/server/start', auth, run, refuseViewAs, async (req, res) => {
+  router.post('/server/start', auth, runWrite, refuseViewAs, async (req, res) => {
     const v = versionInfo();
     if (!v.ok) return res.status(503).json({ error: v.error });
     servers.ensure(req.user).catch((err) => log.error(`[ccp4i2] start for ${req.user.username}: ${err.message}`));
@@ -179,7 +183,7 @@ module.exports = function register(coreApi) {
     res.status(202).json({ server: servers.get(req.user.id), web: nextServer.status() });
   });
 
-  router.post('/server/stop', auth, run, refuseViewAs, async (req, res) => {
+  router.post('/server/stop', auth, runWrite, refuseViewAs, async (req, res) => {
     const s = servers.raw(req.user.id);
     if (s && s.state === 'running' && !(req.body && req.body.force)) {
       const jobs = await servers.activeJobs(s);
@@ -196,7 +200,7 @@ module.exports = function register(coreApi) {
 
   // Open the CCP4i2 project of an MFF project: needs the user's server
   // running (else 202 and the page polls), then answers a one-use ticket.
-  router.post('/open', auth, run, refuseViewAs, async (req, res) => {
+  router.post('/open', auth, runWrite, refuseViewAs, async (req, res) => {
     const projectId = Number(req.body && req.body.projectId);
     if (!Number.isInteger(projectId) || projectId <= 0) return res.status(400).json({ error: 'projectId is required' });
     const access = await coreApi.projects.access(req.user, projectId);
@@ -229,7 +233,7 @@ module.exports = function register(coreApi) {
   });
 
   // A ticket to open the app at a path (e.g. "Open in its own tab").
-  router.post('/ticket', auth, run, refuseViewAs, (req, res) => {
+  router.post('/ticket', auth, runWrite, refuseViewAs, (req, res) => {
     res.json({ ticket: sessions.newTicket(req.user.id), prefix });
   });
 
@@ -270,7 +274,7 @@ module.exports = function register(coreApi) {
     });
   });
 
-  router.put('/admin/settings', auth, admin, refuseViewAs, async (req, res) => {
+  router.put('/admin/settings', auth, adminWrite, refuseViewAs, async (req, res) => {
     const hours = Number(req.body && req.body.idleHours);
     if (!Number.isFinite(hours) || hours < 0 || hours > 24 * 30) return res.status(400).json({ error: 'Idle stop must be 0 (never) to 720 hours.' });
     let conn;
@@ -285,7 +289,7 @@ module.exports = function register(coreApi) {
     }
   });
 
-  router.post('/admin/servers/:userId/stop', auth, admin, refuseViewAs, async (req, res) => {
+  router.post('/admin/servers/:userId/stop', auth, adminWrite, refuseViewAs, async (req, res) => {
     const userId = Number(req.params.userId);
     const s = servers.get(userId);
     if (!s) return res.status(404).json({ error: 'No server for this user.' });
@@ -302,7 +306,8 @@ module.exports = function register(coreApi) {
       if (!u || u.username !== username || u.status === 'inactive' || u.account_type === 'no_login') return false;
       const mods = await coreApi.getModulesForUser({ id: u.id, username: u.username, email: u.email, group_id: u.group_id, roles: u.roles || [] });
       if (!Array.isArray(mods) || !mods.some((m) => m.id === manifest.id)) return false;
-      if (typeof coreApi.hasPage === 'function') return !!(await coreApi.hasPage(u.id, 'run'));
+      // Using CCP4i2 changes things, so it needs write on page run.
+      if (typeof coreApi.hasPage === 'function') return !!(await coreApi.hasPage(u.id, 'run', { level: 'write' }));
       return true;
     } catch {
       return true; // cannot tell: keep it running
