@@ -1,7 +1,7 @@
 {
   "id": "ccp4i2",
   "label": "CCP4i2",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "tablePrefix": "ccp4i2_",
   "mountPath": "/ccp4i2",
   "backendEntry": "backend/index.js",

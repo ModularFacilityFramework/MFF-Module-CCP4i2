@@ -21,7 +21,10 @@ if [ -e "$TARGET" ]; then
   echo "$TARGET exists already; remove it first to reinstall." >&2
   exit 1
 fi
+# CCP4's setup script reads variables that may be unset (MANPATH, ...).
+set +u
 . "$CCP4_DIR/bin/ccp4.setup-sh" >/dev/null 2>&1 || { echo "cannot source $CCP4_DIR/bin/ccp4.setup-sh" >&2; exit 1; }
+set -u
 PARTIAL="$TARGET.partial-$$"
 trap 'rm -rf "$PARTIAL"' EXIT
 mkdir -p "$PARTIAL"
