@@ -14,7 +14,7 @@ function ServerChip({ server }) {
   return <span style={chip(STATE_CHIP[state] || 'info')}>{state}</span>;
 }
 
-function MyServer({ coreApi }) {
+function MyServer({ coreApi, canWrite }) {
   const { api, usePageState, dates } = coreApi;
   const { HelpIcon, HelpTip, module } = helpComponents(coreApi);
   const tip = (tipKey, text) => <HelpTip module={module} tab="ccp4i2" tipKey={tipKey} anchor="settings-tab">{text}</HelpTip>;
@@ -90,15 +90,16 @@ function MyServer({ coreApi }) {
           </table>
           <div style={{ marginTop: 10 }}>
             <HelpTip module={module} tab="ccp4i2" tipKey="start" anchor="settings-tab">
-              <button type="button" style={{ ...primaryButton, marginLeft: 0 }} disabled={busy || !status.ready || (s && s.state === 'running')} onClick={() => act('/server/start')}>Start</button>
+              <button type="button" style={{ ...primaryButton, marginLeft: 0 }} disabled={!canWrite || busy || !status.ready || (s && s.state === 'running')} onClick={() => act('/server/start')}>Start</button>
             </HelpTip>
             <HelpTip module={module} tab="ccp4i2" tipKey="stop" anchor="settings-tab">
-              <button type="button" style={dangerButton} disabled={busy || !s} onClick={() => act('/server/stop')}>Stop</button>
+              <button type="button" style={dangerButton} disabled={!canWrite || busy || !s} onClick={() => act('/server/stop')}>Stop</button>
             </HelpTip>
             <HelpTip module={module} tab="ccp4i2" tipKey="log" anchor="problems">
               <button type="button" style={button} onClick={() => setShowLog(!showLog)}>{showLog ? 'Hide log' : 'Show log'}</button>
             </HelpTip>
           </div>
+          {!canWrite && <p style={muted}>Read-only access: you can see your server but not start or stop it.</p>}
           {showLog && (
             <pre style={{ marginTop: 10, maxHeight: 300, overflow: 'auto', fontSize: 11, background: 'var(--surface-alt)', padding: 8, borderRadius: 4, whiteSpace: 'pre-wrap' }}>
               {log || '(empty)'}
@@ -119,7 +120,7 @@ function Check({ ok, children }) {
   );
 }
 
-function Facility({ coreApi }) {
+function Facility({ coreApi, canWrite }) {
   const { api, usePageState, useSortedRows, dates } = coreApi;
   const { SortHeader } = coreApi.ui;
   const { HelpIcon, HelpTip, module } = helpComponents(coreApi);
@@ -197,11 +198,12 @@ function Facility({ coreApi }) {
           </tbody>
         </table>
         <p style={muted}>The sudo rule is proved only by starting a server.</p>
+        {!canWrite && <p style={muted}>Read-only access: you can see the facility settings but not change them or stop servers.</p>}
         <div style={{ marginTop: 12 }}>
           <label htmlFor="ccp4i2-idle" style={{ fontSize: 13 }}>{tip('idle_hours', 'Stop a server after this many hours without use (0 = never)', 'idle-stop')}: </label>
-          <input id="ccp4i2-idle" type="number" min="0" max="720" value={idleValue} onChange={(e) => setDraft(e.target.value)}
+          <input id="ccp4i2-idle" type="number" min="0" max="720" value={idleValue} disabled={!canWrite} onChange={(e) => setDraft(e.target.value)}
             style={{ width: 70, padding: '3px 6px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 4, background: 'var(--surface)', color: 'var(--ink)' }} />
-          <button type="button" style={primaryButton} disabled={saving || draft === null} onClick={save}>Save</button>
+          <button type="button" style={primaryButton} disabled={!canWrite || saving || draft === null} onClick={save}>Save</button>
         </div>
       </div>
 
@@ -251,7 +253,7 @@ function Facility({ coreApi }) {
                   <td style={td}>{r.lastUsed ? dates.formatDateTime(r.lastUsed) : '-'}</td>
                   <td style={td}>
                     <HelpTip module={module} tab="admin" tipKey="servers_stop" anchor="running-servers">
-                      <button type="button" style={{ ...dangerButton, marginLeft: 0 }} onClick={() => stopServer(r.userId)}>Stop</button>
+                      <button type="button" style={{ ...dangerButton, marginLeft: 0 }} disabled={!canWrite} onClick={() => stopServer(r.userId)}>Stop</button>
                     </HelpTip>
                   </td>
                 </tr>
@@ -264,11 +266,11 @@ function Facility({ coreApi }) {
   );
 }
 
-export default function SettingsTab({ coreApi, canRun, isAdmin }) {
+export default function SettingsTab({ coreApi, canRun, isAdmin, runWrite = true, adminWrite = true }) {
   return (
     <div style={{ padding: 8, overflow: 'auto' }}>
-      {canRun && <MyServer coreApi={coreApi} />}
-      {isAdmin && <Facility coreApi={coreApi} />}
+      {canRun && <MyServer coreApi={coreApi} canWrite={runWrite} />}
+      {isAdmin && <Facility coreApi={coreApi} canWrite={adminWrite} />}
       {!canRun && !isAdmin && <div style={muted}>You have no page of this module.</div>}
     </div>
   );

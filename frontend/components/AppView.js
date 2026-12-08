@@ -11,7 +11,7 @@ import helpComponents from './help';
 const MAX_PATHS = 50;
 const validPaths = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
-export default function AppView({ coreApi, selection, setActions }) {
+export default function AppView({ coreApi, selection, setActions, canWrite = true }) {
   const { api, usePageState } = coreApi;
   const { HelpTip, module } = helpComponents(coreApi);
   const [paths, setPaths] = usePageState(`${manifest.id}.main.paths`, {}, validPaths);
@@ -80,7 +80,7 @@ export default function AppView({ coreApi, selection, setActions }) {
   }, [api]);
 
   useEffect(() => {
-    if (!projectId) {
+    if (!projectId || !canWrite) {
       setState({ phase: 'idle' });
       return undefined;
     }
@@ -91,7 +91,7 @@ export default function AppView({ coreApi, selection, setActions }) {
     return () => {
       stop = true;
     };
-  }, [projectId, open]);
+  }, [projectId, open, canWrite]);
 
   // Where the user is inside CCP4i2, and whether the frame is cross-origin
   // isolated, as the frame's bridge script reports them (the module adds it
@@ -154,6 +154,15 @@ export default function AppView({ coreApi, selection, setActions }) {
   }, [state.phase, openOwnTab, setActions, HelpTip, module]);
 
   if (!selection || !selection.ready) return null;
+  if (!canWrite) {
+    return (
+      <div style={empty}>
+        You have read-only access to CCP4i2, so you cannot open it: opening CCP4i2 starts your own server and can change your
+        CCP4i2 projects. You can still see your server in Settings. Ask facility staff if you need to use CCP4i2.{' '}
+        <HelpTip module={module} tab="ccp4i2" tipKey="read_only_access" anchor="read-only-access" />
+      </div>
+    );
+  }
   if (!projectId) return <div style={empty}>Choose a project in the project picker above.</div>;
 
   return (

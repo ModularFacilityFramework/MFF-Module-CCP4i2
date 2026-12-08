@@ -23,6 +23,11 @@ export default function Dashboard({ coreApi }) {
   const pages = access.pages;
   const canRun = pages === null || pages.includes('run');
   const isAdmin = pages === null || pages.includes('admin');
+  // Read-only access to a page (core v0.1.328): look, but change nothing.
+  // An older core has no canWrite: everything is writable.
+  const canWrite = (key) => (typeof access.canWrite === 'function' ? !!access.canWrite(key) : true);
+  const runWrite = canRun && canWrite('run');
+  const adminWrite = isAdmin && canWrite('admin');
   const current = !canRun ? 'settings' : tab;
 
   return (
@@ -46,8 +51,8 @@ export default function Dashboard({ coreApi }) {
             {current === 'app' && actions}
           </div>
           {current === 'app'
-            ? <AppView coreApi={coreApi} selection={selection} setActions={setActions} />
-            : <SettingsTab coreApi={coreApi} canRun={canRun} isAdmin={isAdmin} />}
+            ? <AppView coreApi={coreApi} selection={selection} setActions={setActions} canWrite={runWrite} />
+            : <SettingsTab coreApi={coreApi} canRun={canRun} isAdmin={isAdmin} runWrite={runWrite} adminWrite={adminWrite} />}
         </div>
       )}
     </ProjectTabs>
