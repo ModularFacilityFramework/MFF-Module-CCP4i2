@@ -317,7 +317,6 @@ function createUserServers({ getHelperPath, getVersion, pool, log = console }) {
     get: (userId) => publicState(servers.get(userId)),
     list: () => [...servers.values()].map(publicState),
     raw: (userId) => servers.get(userId),
-    activeJobs,
     djangoGet, djangoSend
   };
 }

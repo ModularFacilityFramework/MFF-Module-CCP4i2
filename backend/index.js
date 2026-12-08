@@ -184,11 +184,7 @@ module.exports = function register(coreApi) {
   });
 
   router.post('/server/stop', auth, runWrite, refuseViewAs, async (req, res) => {
-    const s = servers.raw(req.user.id);
-    if (s && s.state === 'running' && !(req.body && req.body.force)) {
-      const jobs = await servers.activeJobs(s);
-      if (jobs) return res.status(409).json({ error: `${jobs} job(s) are still running or queued. Stop anyway?`, activeJobs: jobs });
-    }
+    // Jobs run in their own sessions, so stopping the server does not stop them.
     const r = await servers.stop(req.user.id, req.user.username, 'stopped by its user');
     if (!r.ok) return res.status(500).json({ error: r.error || 'The helper failed.' });
     res.json({ server: servers.get(req.user.id) });

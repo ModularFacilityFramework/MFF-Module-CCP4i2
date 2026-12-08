@@ -52,14 +52,7 @@ function MyServer({ coreApi, canWrite }) {
       await api.post(`/${manifest.id}${path}`, body || {});
     } catch (e) {
       const d = e.response && e.response.data;
-      if (e.response && e.response.status === 409 && d && d.activeJobs) {
-        // eslint-disable-next-line no-alert
-        if (window.confirm(`${d.activeJobs} CCP4i2 job(s) are still running or queued. Stopping your server does not stop them, but you will not see their progress until it runs again. Stop it?`)) {
-          await api.post(`/${manifest.id}${path}`, { force: true }).catch((e2) => setError(e2.message));
-        }
-      } else {
-        setError((d && d.error) || e.message);
-      }
+      setError((d && d.error) || e.message);
     } finally {
       setBusy(false);
       load();
