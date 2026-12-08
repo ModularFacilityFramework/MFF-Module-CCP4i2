@@ -46,32 +46,45 @@ const FILE_CSP = "sandbox allow-scripts allow-downloads allow-modals; frame-ance
 const MAX_REWRITE_BYTES = 40 * 1024 * 1024;
 
 // A small script added to every page of the app.
-// - CCP4i2 runs inside the MFF page only: what the app would open in a new tab
-//   or window (window.open, target="_blank" links) opens in the same frame
-//   when it is part of the app, and not at all when it is another site.
+// - CCP4i2 runs inside the MFF page only, never in a new tab or window. What
+//   the app would open in one (window.open, target="_blank" links) opens in
+//   the same frame when it is part of the app; a page on another site is
+//   handed to the MFF page, which shows it beside CCP4i2 (or its address,
+//   when the site refuses to be framed).
 // - It tells the MFF page that frames it where the app is and whether it is
 //   cross-origin isolated: with Document-Isolation-Policy the frame is in its
 //   own agent cluster, so the MFF page cannot read the frame's location
 //   itself, but postMessage still works.
 const BRIDGE_PATH = '/__mff/bridge.js';
 const BRIDGE_JS = `(function () {
-  function sameOrigin(url) {
+  function go(url) {
+    var u;
     try {
-      var u = new URL(String(url || ''), location.href);
-      return u.origin === location.origin ? u.href : null;
-    } catch (e) { return null; }
+      u = new URL(String(url || ''), location.href);
+    } catch (e) { return false; }
+    if (u.origin === location.origin) {
+      location.assign(u.href);
+      return true;
+    }
+    if ((u.protocol === 'https:' || u.protocol === 'http:') && window.parent !== window) {
+      try {
+        window.parent.postMessage({ type: 'mff-ccp4i2-external', url: u.href }, location.origin);
+      } catch (e) { /* parent gone */ }
+    }
+    return false;
   }
   window.open = function (url) {
-    var href = sameOrigin(url);
-    if (href) location.assign(href);
-    return href ? window : null;
+    return go(url) ? window : null;
   };
   document.addEventListener('click', function (event) {
-    var a = event.target && event.target.closest ? event.target.closest('a[target]') : null;
-    if (!a || !a.target || a.target === '_self' || a.hasAttribute('download')) return;
+    var a = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+    if (!a || a.hasAttribute('download')) return;
+    var u;
+    try { u = new URL(a.href, location.href); } catch (e) { return; }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return;
+    if (u.origin === location.origin && (!a.target || a.target === '_self')) return;
     event.preventDefault();
-    var href = sameOrigin(a.href);
-    if (href) location.assign(href);
+    go(a.href);
   }, true);
   if (window.parent === window) return;
   var last = '';

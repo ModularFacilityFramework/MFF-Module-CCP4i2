@@ -10,6 +10,15 @@ import helpComponents from './help';
 
 const MAX_PATHS = 50;
 const validPaths = (v) => v && typeof v === 'object' && !Array.isArray(v);
+const webUrl = (v) => {
+  try {
+    const u = new URL(String(v));
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch {
+    return null;
+  }
+};
+const validExternal = (v) => v === null || (typeof v === 'string' && v.length <= 2048 && !!webUrl(v));
 
 export default function AppView({ coreApi, selection, canWrite = true }) {
   const { api, usePageState } = coreApi;
@@ -24,6 +33,12 @@ export default function AppView({ coreApi, selection, canWrite = true }) {
   const pathsRef = useRef(paths);
   pathsRef.current = paths;
   const currentPathRef = useRef(null);
+  // A page on another site that CCP4i2 links to (CCP4 documentation, task
+  // help, papers): shown here instead of CCP4i2 when the site allows it,
+  // else its address to copy. Never a new tab. Page state.
+  const [externalUrl, setExternalUrl] = usePageState(`${manifest.id}.main.external`, null, validExternal);
+  const [external, setExternal] = useState(null); // { url, phase: 'checking' | 'frame' | 'address' }
+  const [copied, setCopied] = useState(false);
 
   // Fill the rest of the window, whatever bars core shows above.
   useLayoutEffect(() => {
@@ -103,6 +118,10 @@ export default function AppView({ coreApi, selection, canWrite = true }) {
       const frame = frameRef.current;
       if (!frame || event.source !== frame.contentWindow || event.origin !== window.location.origin) return;
       const d = event.data;
+      if (d && d.type === 'mff-ccp4i2-external' && typeof d.url === 'string' && webUrl(d.url) && d.url.length <= 2048) {
+        setExternalUrl(webUrl(d.url));
+        return;
+      }
       if (!d || d.type !== 'mff-ccp4i2-location' || typeof d.path !== 'string') return;
       setIsolated(!!d.isolated);
       if (!d.path.startsWith(`${state.prefix}/ccp4i2/`)) return;
@@ -121,7 +140,43 @@ export default function AppView({ coreApi, selection, canWrite = true }) {
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [state.phase, state.prefix, projectId, setPaths]);
+  }, [state.phase, state.prefix, projectId, setPaths, setExternalUrl]);
+
+  // May the site be shown in a frame? Asked on the server (the site's own
+  // X-Frame-Options and frame-ancestors).
+  useEffect(() => {
+    setCopied(false);
+    if (!externalUrl) {
+      setExternal(null);
+      return undefined;
+    }
+    let stop = false;
+    if (!externalUrl.startsWith('https:')) {
+      setExternal({ url: externalUrl, phase: 'address' });
+      return undefined;
+    }
+    setExternal({ url: externalUrl, phase: 'checking' });
+    api.get(`/${manifest.id}/frame-check`, { params: { url: externalUrl, origin: window.location.origin } })
+      .then((r) => {
+        if (!stop) setExternal({ url: externalUrl, phase: r.data && r.data.frameable ? 'frame' : 'address' });
+      })
+      .catch(() => {
+        if (!stop) setExternal({ url: externalUrl, phase: 'address' });
+      });
+    return () => {
+      stop = true;
+    };
+  }, [api, externalUrl]);
+
+  const copyAddress = useCallback(async () => {
+    if (!external) return;
+    try {
+      await navigator.clipboard.writeText(external.url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }, [external]);
 
 
   if (!selection || !selection.ready) return null;
@@ -164,13 +219,37 @@ export default function AppView({ coreApi, selection, canWrite = true }) {
               <HelpTip module={module} tab="ccp4i2" tipKey="moorhen_notice" anchor="moorhen" />
             </div>
           )}
+          {external && (
+            <div style={{ ...notice, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span>
+                {external.phase === 'checking' && 'Opening a page on another site...'}
+                {external.phase === 'frame' && 'A page on another site:'}
+                {external.phase === 'address' && 'This site cannot be shown inside MFF. Copy its address to open it yourself:'}
+              </span>
+              <input readOnly value={external.url} aria-label="Address of the page" onFocus={(e) => e.target.select()}
+                style={{ flex: '1 1 240px', minWidth: 0, fontFamily: 'monospace', fontSize: 12, padding: '2px 6px', border: '1px solid var(--line)', borderRadius: 4, background: 'var(--surface)', color: 'var(--ink)' }} />
+              <button type="button" style={{ ...button, marginLeft: 0 }} onClick={copyAddress}>{copied ? 'Copied' : 'Copy'}</button>
+              <button type="button" style={{ ...button, marginLeft: 0 }} onClick={() => setExternalUrl(null)}>Back to CCP4i2</button>
+              <HelpTip module={module} tab="ccp4i2" tipKey="external_page" anchor="other-sites" />
+            </div>
+          )}
+          {external && external.phase === 'frame' && (
+            <iframe
+              key={external.url}
+              src={external.url}
+              title="A page on another site"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
+              referrerPolicy="no-referrer"
+              style={{ flex: 1, width: '100%', border: 0, display: 'block', background: 'var(--surface)' }}
+            />
+          )}
           <iframe
             key={state.src}
             ref={frameRef}
             src={state.src}
             title="CCP4i2"
             allow="cross-origin-isolated; clipboard-read; clipboard-write; fullscreen"
-            style={{ flex: 1, width: '100%', border: 0, display: 'block', background: 'var(--surface)' }}
+            style={{ flex: 1, width: '100%', border: 0, display: external && external.phase === 'frame' ? 'none' : 'block', background: 'var(--surface)' }}
           />
         </>
       )}
