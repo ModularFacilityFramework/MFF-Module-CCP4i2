@@ -110,7 +110,12 @@ module.exports = function register(coreApi) {
       const id = Number(userId);
       sessions.endUser(id);
       const s = servers.raw(id);
-      if (s) await servers.stop(id, s.username || from, 'MFF username changed');
+      // Core gives a handler 15 s: stop in the background (the server leaves
+      // the list at once, so the next start uses the new name).
+      if (s) {
+        servers.stop(id, s.username || from, 'MFF username changed')
+          .catch((err) => log.error(`[ccp4i2] stop after a username change: ${err.message}`));
+      }
       return undefined;
     });
   }
