@@ -233,11 +233,6 @@ module.exports = function register(coreApi) {
     }
   });
 
-  // A ticket to open the app at a path (e.g. "Open in its own tab").
-  router.post('/ticket', auth, runWrite, refuseViewAs, (req, res) => {
-    res.json({ ticket: sessions.newTicket(req.user.id), prefix });
-  });
-
   // --- administrators (page `admin`) -----------------------------------------
   router.get('/admin', auth, admin, async (req, res) => {
     const cfg = config();

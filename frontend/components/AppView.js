@@ -11,7 +11,7 @@ import helpComponents from './help';
 const MAX_PATHS = 50;
 const validPaths = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
-export default function AppView({ coreApi, selection, setActions, canWrite = true }) {
+export default function AppView({ coreApi, selection, canWrite = true }) {
   const { api, usePageState } = coreApi;
   const { HelpTip, module } = helpComponents(coreApi);
   const [paths, setPaths] = usePageState(`${manifest.id}.main.paths`, {}, validPaths);
@@ -123,35 +123,6 @@ export default function AppView({ coreApi, selection, setActions, canWrite = tru
     return () => window.removeEventListener('message', onMessage);
   }, [state.phase, state.prefix, projectId, setPaths]);
 
-  const openOwnTab = useCallback(async () => {
-    const win = window.open('about:blank', '_blank');
-    try {
-      const res = await api.post(`/${manifest.id}/ticket`);
-      const rel = currentPathRef.current || pathsRef.current[String(projectId)] || '/ccp4i2/';
-      const url = `${res.data.prefix}${rel}${rel.includes('?') ? '&' : '?'}mff_ticket=${encodeURIComponent(res.data.ticket)}`;
-      if (win) win.location.href = url;
-      else window.location.href = url;
-    } catch (err) {
-      if (win) win.close();
-    }
-  }, [api, projectId]);
-
-  useEffect(() => {
-    if (state.phase === 'ready') {
-      setActions(
-        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-          <button type="button" style={{ ...button, margin: '3px 6px', padding: '2px 10px' }} onClick={openOwnTab}
-            title="Open CCP4i2 in its own browser tab">
-            Open in its own tab
-          </button>
-          <HelpTip module={module} tab="ccp4i2" tipKey="open_own_tab" anchor="open-in-own-tab" />
-        </span>
-      );
-    } else {
-      setActions(null);
-    }
-    return () => setActions(null);
-  }, [state.phase, openOwnTab, setActions, HelpTip, module]);
 
   if (!selection || !selection.ready) return null;
   if (!canWrite) {
@@ -189,8 +160,7 @@ export default function AppView({ coreApi, selection, setActions, canWrite = tru
           )}
           {!isolated && (
             <div style={notice}>
-              The 3D viewer (Moorhen) inside CCP4i2 needs CCP4i2 in its own tab in this browser.{' '}
-              <button type="button" style={button} onClick={openOwnTab}>Open in its own tab</button>{' '}
+              The 3D viewer (Moorhen) inside CCP4i2 works in Chrome and Edge only.{' '}
               <HelpTip module={module} tab="ccp4i2" tipKey="moorhen_notice" anchor="moorhen" />
             </div>
           )}

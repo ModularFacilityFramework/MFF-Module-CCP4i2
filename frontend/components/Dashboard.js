@@ -1,7 +1,7 @@
 // The module's page: core's project picker (in the Dashboard's tab row), a
 // thin row with the two sub-tabs, and below it either CCP4i2 itself (for the
 // chosen MFF project) or the Settings tab. The sub-tab is page state.
-import React, { useState } from 'react';
+import React from 'react';
 import manifest from '../../module.manifest.json';
 import AppView from './AppView';
 import SettingsTab from './SettingsTab';
@@ -16,8 +16,6 @@ export default function Dashboard({ coreApi }) {
   const { HelpIcon, module } = helpComponents(coreApi);
   const access = coreApi.useModuleAccess ? coreApi.useModuleAccess(manifest.id) : { loading: false, pages: null };
   const [tab, setTab] = usePageState(`${manifest.id}.main.tab`, 'app', TABS);
-  // Buttons the CCP4i2 view puts at the right of the sub-tab row.
-  const [actions, setActions] = useState(null);
 
   if (access.loading) return <div style={loading}>Loading...</div>;
   const pages = access.pages;
@@ -47,11 +45,9 @@ export default function Dashboard({ coreApi }) {
               <HelpIcon module={module} page="ccp4i2" anchor={current === 'app' ? 'ccp4i2-tab' : 'settings-tab'}
                 label={current === 'app' ? 'CCP4i2' : 'Settings'} />
             </span>
-            <div style={{ flex: 1 }} />
-            {current === 'app' && actions}
           </div>
           {current === 'app'
-            ? <AppView coreApi={coreApi} selection={selection} setActions={setActions} canWrite={runWrite} />
+            ? <AppView coreApi={coreApi} selection={selection} canWrite={runWrite} />
             : <SettingsTab coreApi={coreApi} canRun={canRun} isAdmin={isAdmin} runWrite={runWrite} adminWrite={adminWrite} />}
         </div>
       )}
