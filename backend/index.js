@@ -17,7 +17,6 @@ const { createUserServers, accountProblem } = require('./lib/userServers');
 const { createSessions } = require('./lib/sessions');
 const { createProxy } = require('./lib/proxy');
 const { createProjects } = require('./lib/projects');
-const frameCheck = require('./lib/frameCheck');
 
 const DEFAULT_IDLE_HOURS = 12;
 
@@ -198,27 +197,6 @@ module.exports = function register(coreApi) {
 
   router.get('/server/log', auth, run, refuseViewAs, async (req, res) => {
     res.json({ log: await servers.logTail(req.user.username) });
-  });
-
-  // A page on another site that CCP4i2 links to: may the MFF page show it in
-  // a frame (the site's own X-Frame-Options / frame-ancestors)? One check at
-  // a time per person.
-  const checking = new Set();
-  router.get('/frame-check', auth, run, async (req, res) => {
-    const url = String(req.query.url || '').slice(0, 2048);
-    let origin;
-    try {
-      origin = new URL(String(req.query.origin || '')).origin;
-    } catch {
-      return res.status(400).json({ error: 'origin is required' });
-    }
-    if (checking.has(req.user.id)) return res.status(429).json({ error: 'A check is already running.' });
-    checking.add(req.user.id);
-    try {
-      res.json(await frameCheck.check(url, origin));
-    } finally {
-      checking.delete(req.user.id);
-    }
   });
 
   // Open the CCP4i2 project of an MFF project: needs the user's server
