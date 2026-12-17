@@ -40,4 +40,4 @@ function rewriteLocation(location, prefix) {
   return `${prefix}${location}`;
 }
 
-module.exports = { ROOTS, rewriteText, isRewritable, rewriteLocation };
+module.exports = { rewriteText, isRewritable, rewriteLocation };

@@ -172,8 +172,6 @@ module.exports = function register(coreApi) {
       appVersion: v.ok ? v.app.version : null,
       backendVersion: v.ok ? v.backendVersion : null,
       server: servers.get(req.user.id),
-      web: nextServer.status(),
-      prefix,
       idleHours: await idleHours()
     });
   });
@@ -185,7 +183,7 @@ module.exports = function register(coreApi) {
     if (!v.ok) return res.status(503).json({ error: v.error });
     servers.ensure(req.user).catch((err) => log.error(`[ccp4i2] start for ${req.user.username}: ${err.message}`));
     ensureNext().catch((err) => log.error(`[ccp4i2] web server: ${err.message}`));
-    res.status(202).json({ server: servers.get(req.user.id), web: nextServer.status() });
+    res.status(202).json({});
   });
 
   router.post('/server/stop', auth, runWrite, refuseViewAs, async (req, res) => {
@@ -215,7 +213,7 @@ module.exports = function register(coreApi) {
       ensureNext().catch((err) => log.error(`[ccp4i2] web server: ${err.message}`));
       const cur = servers.get(req.user.id);
       if (cur && cur.state === 'error') return res.status(500).json({ error: cur.error, server: cur });
-      return res.status(202).json({ starting: true, server: cur, web: nextServer.status() });
+      return res.status(202).json({});
     }
     try {
       s.lastUsed = Date.now();
@@ -224,8 +222,6 @@ module.exports = function register(coreApi) {
         ticket: sessions.newTicket(req.user.id),
         prefix,
         path: p.none ? '/ccp4i2/' : `/ccp4i2/project/${p.ccp4i2ProjectId}/`,
-        projectPathPrefix: p.none ? null : `/ccp4i2/project/${p.ccp4i2ProjectId}/`,
-        project: p.none ? null : { id: p.ccp4i2ProjectId, name: p.name, created: p.created },
         notice: p.none ? p.reason : null
       });
     } catch (err) {

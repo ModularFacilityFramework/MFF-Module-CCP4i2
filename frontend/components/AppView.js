@@ -23,7 +23,6 @@ export default function AppView({ coreApi, selection, canWrite = true }) {
   const projectId = selection && selection.ready ? selection.projectId : null;
   const pathsRef = useRef(paths);
   pathsRef.current = paths;
-  const currentPathRef = useRef(null);
 
   // Fill the rest of the window, whatever bars core shows above.
   useLayoutEffect(() => {
@@ -57,7 +56,7 @@ export default function AppView({ coreApi, selection, canWrite = true }) {
       if (cancelled()) return;
       if (res.status === 202) {
         const elapsed = Math.round((Date.now() - started) / 1000);
-        setState({ phase: 'starting', elapsed, web: res.data && res.data.web });
+        setState({ phase: 'starting', elapsed });
         if (elapsed > 300) {
           setState({ phase: 'error', error: 'CCP4i2 did not start within 5 minutes. See Settings for its log.' });
           return;
@@ -72,7 +71,6 @@ export default function AppView({ coreApi, selection, canWrite = true }) {
         phase: 'ready',
         prefix: d.prefix,
         src: `${d.prefix}${path}${path.includes('?') ? '&' : '?'}mff_ticket=${encodeURIComponent(d.ticket)}`,
-        project: d.project,
         notice: d.notice
       });
       return;
@@ -85,7 +83,6 @@ export default function AppView({ coreApi, selection, canWrite = true }) {
       return undefined;
     }
     let stop = false;
-    currentPathRef.current = null;
     setIsolated(true);
     open(projectId, () => stop);
     return () => {
@@ -107,7 +104,6 @@ export default function AppView({ coreApi, selection, canWrite = true }) {
       setIsolated(!!d.isolated);
       if (!d.path.startsWith(`${state.prefix}/ccp4i2/`)) return;
       const rel = d.path.slice(state.prefix.length);
-      currentPathRef.current = rel;
       if (pathsRef.current[String(projectId)] !== rel) {
         setPaths((prev) => {
           const next = { ...(prev || {}) };
@@ -122,7 +118,6 @@ export default function AppView({ coreApi, selection, canWrite = true }) {
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [state.phase, state.prefix, projectId, setPaths]);
-
 
   if (!selection || !selection.ready) return null;
   if (!canWrite) {

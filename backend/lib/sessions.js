@@ -68,7 +68,7 @@ function createSessions() {
     for (const [k, v] of tickets) if (v.userId === userId) tickets.delete(k);
   }
 
-  return { newTicket, identify, cookieHeader, endUser, count: () => sessions.size };
+  return { newTicket, identify, cookieHeader, endUser };
 }
 
-module.exports = { createSessions, COOKIE };
+module.exports = { createSessions };

@@ -270,4 +270,4 @@ function createProxy({ prefix, nextTarget, userServer, log = console }) {
   };
 }
 
-module.exports = { createProxy, djangoPath, APP_CSP, FILE_CSP, BRIDGE_PATH };
+module.exports = { createProxy };

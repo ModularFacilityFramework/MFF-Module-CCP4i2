@@ -20,7 +20,7 @@ function freePort() {
 }
 
 function createNextServer({ log = console } = {}) {
-  let current = null; // { version, port, child, ready, dir }
+  let current = null; // { version, port, key, child, ready }
   let starting = null; // promise
   let extracting = null; // { version, promise }
   let lastError = null;
@@ -60,7 +60,7 @@ function createNextServer({ log = console } = {}) {
         MFF_CCP4I2_NEXT_KEY: key
       }
     });
-    const entry = { version, port, key, child, ready: false, dir };
+    const entry = { version, port, key, child, ready: false };
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('the CCP4i2 web server did not start within 120 s')), 120000);
       let out = '';
@@ -133,7 +133,7 @@ function createNextServer({ log = console } = {}) {
   }
 
   process.once('exit', stop);
-  return { ensure, target, stop, status, ensureExtracted };
+  return { ensure, target, status };
 }
 
 module.exports = { createNextServer, freePort };

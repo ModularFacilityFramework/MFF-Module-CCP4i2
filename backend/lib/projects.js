@@ -70,7 +70,7 @@ function createProjects({ pool, servers, coreApi, moduleId, log = console }) {
     if (!r.ok) log.error(`[ccp4i2] could not list the CCP4i2 project in MFF project ${mffProjectId}: ${r.status} ${r.error || ''}`);
   }
 
-  // open(req, server, access) -> { ccp4i2ProjectId, name, created } or
+  // open(req, server, access) -> { ccp4i2ProjectId } or
   // { none: true, reason } when there is none and none may be made.
   async function open(req, server, access) {
     const user = req.user;
@@ -80,7 +80,7 @@ function createProjects({ pool, servers, coreApi, moduleId, log = console }) {
       const r = await servers.djangoGet(server.port, server.token, `/api/ccp4i2/projects/${row.ccp4i2_project_id}/`);
       if (r.status === 200 && r.data && (!row.ccp4i2_uuid || String(r.data.uuid) === row.ccp4i2_uuid)) {
         await touch(row.id);
-        return { ccp4i2ProjectId: Number(row.ccp4i2_project_id), name: r.data.name, created: false };
+        return { ccp4i2ProjectId: Number(row.ccp4i2_project_id) };
       }
       if (r.status !== 404 && r.status !== 200) throw new Error('Your CCP4i2 server did not answer about this project.');
       // Deleted inside CCP4i2 (or another database): make a new one below.
@@ -110,10 +110,10 @@ function createProjects({ pool, servers, coreApi, moduleId, log = console }) {
     if (!created) throw new Error('CCP4i2 did not create the project: every name tried is taken.');
     const saved = await saveRow(user.id, mffProjectId, created);
     await registerItem(req, mffProjectId, saved);
-    return { ccp4i2ProjectId: Number(created.id), name: created.name, created: true };
+    return { ccp4i2ProjectId: Number(created.id) };
   }
 
-  return { open, findRow };
+  return { open };
 }
 
-module.exports = { createProjects, ccp4i2Name };
+module.exports = { createProjects };

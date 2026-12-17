@@ -12,7 +12,6 @@ const ETC_CONFIG = '/etc/mff-ccp4i2/config.json';
 // Keys an administrator sets; see .env.example.
 const KEYS = {
   APP_DIR: 'Folder of the unpacked CCP4i2 React app (holds resources/app.asar)',
-  CCP4_DIR: 'CCP4 10 folder (holds bin/ccp4.setup-sh)',
   BACKEND_DIR: 'Folder with one sub-folder per ccp4i2 backend version (pip --target)',
   HELPER_PATH: 'Root-installed helper (default /usr/local/libexec/mff-ccp4i2/ccp4i2-launch)',
   CACHE_DIR: 'Where the module unpacks app.asar (default: .app-cache in the module folder)'
@@ -23,7 +22,6 @@ function readConfig(coreApi) {
   const abs = (v) => (typeof v === 'string' && path.isAbsolute(v.trim()) ? path.resolve(v.trim()) : null);
   return {
     appDir: abs(cfg.APP_DIR),
-    ccp4Dir: abs(cfg.CCP4_DIR),
     backendDir: abs(cfg.BACKEND_DIR),
     helperPath: abs(cfg.HELPER_PATH) || DEFAULT_HELPER,
     cacheDir: abs(cfg.CACHE_DIR) || path.join(MODULE_DIR, '.app-cache'),
@@ -56,7 +54,7 @@ function readAsarFile(asarPath, header, base, rel) {
 }
 
 let appInfoCache = null;
-// { asarPath, version, backendVersion, mtimeMs } or { error }.
+// { asarPath, version, backendVersion, ... } or { error }.
 function appInfo(appDir) {
   if (!appDir) return { error: 'MODULE_CCP4I2_APP_DIR is not set' };
   const asarPath = path.join(appDir, 'resources', 'app.asar');
@@ -83,7 +81,7 @@ function appInfo(appDir) {
     const m = /CCP4I2_REQUIRED_SERVER_VERSION\s*=\s*process\.env\.CCP4I2_SERVER_VERSION_FLOOR\s*\|\|\s*"([^"]+)"/.exec(main);
     if (m) backendVersion = m[1];
     if (!backendVersion) backendVersion = npmToPep440(pkg.version);
-    appInfoCache = { asarPath: real, real, version: pkg.version, backendVersion, mtimeMs: stat.mtimeMs, size: stat.size };
+    appInfoCache = { asarPath: real, real, version: pkg.version, backendVersion, mtimeMs: stat.mtimeMs };
     return appInfoCache;
   } catch (err) {
     return { error: `cannot read ${asarPath}: ${err.message}` };
@@ -125,4 +123,4 @@ function etcConfig() {
   }
 }
 
-module.exports = { KEYS, MODULE_DIR, ETC_CONFIG, DEFAULT_HELPER, readConfig, appInfo, npmToPep440, backendPath, backendInstalled, helperState, etcConfig };
+module.exports = { KEYS, ETC_CONFIG, readConfig, appInfo, backendPath, backendInstalled, helperState, etcConfig };

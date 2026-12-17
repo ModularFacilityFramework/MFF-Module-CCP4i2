@@ -21,7 +21,7 @@ function getent(username) {
       if (err) return resolve(null);
       const parts = String(stdout).trim().split('\n')[0].split(':');
       if (parts.length < 7 || parts[0] !== username) return resolve(null);
-      resolve({ name: parts[0], uid: Number(parts[2]), gid: Number(parts[3]), home: parts[5] });
+      resolve({ name: parts[0], uid: Number(parts[2]) });
     });
   });
 }
@@ -63,9 +63,9 @@ function runHelper(helperPath, username, request, timeoutMs = 60000) {
       }
       const text = err.trim();
       if (/password is required|not allowed to execute|may not run sudo|a terminal is required/i.test(text)) {
-        return resolve({ ok: false, error: 'The sudo rule for the CCP4i2 helper is not installed (ask an administrator).', detail: text.slice(0, 500) });
+        return resolve({ ok: false, error: 'The sudo rule for the CCP4i2 helper is not installed (ask an administrator).' });
       }
-      resolve({ ok: false, error: `the helper failed (exit ${code})`, detail: text.slice(0, 500) });
+      resolve({ ok: false, error: `the helper failed (exit ${code})` });
     });
     child.stdin.end(`${JSON.stringify(request)}\n`);
   });
@@ -202,18 +202,13 @@ function createUserServers({ getHelperPath, getVersion, pool, log = console }) {
     if (!r.ok) {
       s.state = 'error';
       s.error = r.error || 'the helper refused';
-      const err = new Error(s.error);
-      err.detail = r.log || r.detail;
-      throw err;
+      throw new Error(s.error);
     }
     await remember(s);
     if (!(await waitHealthy(s))) {
-      const logTail = await runHelper(helperPath, user.username, { action: 'log' });
       s.state = 'error';
       s.error = 'Your CCP4i2 server did not start.';
-      const err = new Error(s.error);
-      err.detail = logTail && logTail.log ? logTail.log.slice(-3000) : undefined;
-      throw err;
+      throw new Error(s.error);
     }
     s.state = 'running';
     log.log(`[ccp4i2] server for ${user.username} running (CCP4i2 ${s.version})`);
@@ -321,4 +316,4 @@ function createUserServers({ getHelperPath, getVersion, pool, log = console }) {
   };
 }
 
-module.exports = { createUserServers, accountProblem, runHelper, djangoGet, djangoSend };
+module.exports = { createUserServers, accountProblem };
