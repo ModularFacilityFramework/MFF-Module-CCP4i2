@@ -17,6 +17,7 @@ const { createUserServers, accountProblem } = require('./lib/userServers');
 const { createSessions } = require('./lib/sessions');
 const { createProxy } = require('./lib/proxy');
 const { createProjects } = require('./lib/projects');
+const { createDailyReport } = require('./dailyReport');
 
 const DEFAULT_IDLE_HOURS = 12;
 
@@ -328,6 +329,15 @@ module.exports = function register(coreApi) {
   setTimeout(() => {
     servers.stopLeftovers().catch((err) => log.error(`[ccp4i2] leftovers: ${err.message}`));
   }, 5000).unref();
+
+  // This module's part of core's daily report.
+  if (coreApi.registerDailyReport) {
+    try {
+      coreApi.registerDailyReport(createDailyReport({ config, servers, pool }), { area: 'computing' });
+    } catch (err) {
+      log.error(`[ccp4i2] daily report not registered: ${err.message}`);
+    }
+  }
 
   return {
     router,
