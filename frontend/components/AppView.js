@@ -5,7 +5,6 @@
 // per MFF project.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import manifest from '../../module.manifest.json';
-import { button, empty, errorText, loading, notice } from './styles';
 import helpComponents from './help';
 
 const MAX_PATHS = 50;
@@ -122,39 +121,39 @@ export default function AppView({ coreApi, selection, canWrite = true }) {
   if (!selection || !selection.ready) return null;
   if (!canWrite) {
     return (
-      <div style={empty}>
+      <div className="mff-empty">
         You have read-only access to CCP4i2, so you cannot open it: opening CCP4i2 starts your own server and can change your
         CCP4i2 projects. You can still see your server in Settings. Ask facility staff if you need to use CCP4i2.{' '}
         <HelpTip module={module} tab="ccp4i2" tipKey="read_only_access" anchor="read-only-access" />
       </div>
     );
   }
-  if (!projectId) return <div style={empty}>Choose a project in the project picker above.</div>;
+  if (!projectId) return <div className="mff-empty">Choose a project in the project picker above.</div>;
 
   return (
     <div ref={boxRef} style={{ display: 'flex', flexDirection: 'column', height }}>
       {state.phase === 'starting' && (
-        <div style={loading}>
+        <div className="mff-loading">
           Starting your CCP4i2{state.elapsed ? ` (${state.elapsed} s)` : ''}... The first start sets up your CCP4i2 database and can take a minute.{' '}
           <HelpTip module={module} tab="ccp4i2" tipKey="starting" anchor="ccp4i2-tab" />
         </div>
       )}
       {state.phase === 'error' && (
         <div style={{ padding: 20 }}>
-          <div style={errorText}>{state.error}</div>
-          <button type="button" style={{ ...button, marginLeft: 0, marginTop: 10 }} onClick={() => open(projectId, () => false)}>Try again</button>
+          <div className="mff-error">{state.error}</div>
+          <button type="button" className="mff-btn" style={{ marginTop: 10 }} onClick={() => open(projectId, () => false)}>Try again</button>
         </div>
       )}
       {state.phase === 'ready' && (
         <>
           {state.notice && (
-            <div style={notice}>
+            <div className="mff-note">
               {state.notice}{' '}
               <HelpTip module={module} tab="ccp4i2" tipKey="read_only_notice" anchor="read-only-projects" />
             </div>
           )}
           {!isolated && (
-            <div style={notice}>
+            <div className="mff-note">
               The 3D viewer (Moorhen) inside CCP4i2 works in Chrome and Edge only.{' '}
               <HelpTip module={module} tab="ccp4i2" tipKey="moorhen_notice" anchor="moorhen" />
             </div>

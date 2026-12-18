@@ -6,7 +6,6 @@ import manifest from '../../module.manifest.json';
 import AppView from './AppView';
 import SettingsTab from './SettingsTab';
 import helpComponents from './help';
-import { subBar, subTab, loading } from './styles';
 
 const TABS = ['app', 'settings'];
 
@@ -17,7 +16,7 @@ export default function Dashboard({ coreApi }) {
   const access = coreApi.useModuleAccess(manifest.id);
   const [tab, setTab] = usePageState(`${manifest.id}.main.tab`, 'app', TABS);
 
-  if (access.loading) return <div style={loading}>Loading...</div>;
+  if (access.loading) return <div className="mff-loading">Loading...</div>;
   const pages = access.pages;
   const canRun = pages === null || pages.includes('run');
   const isAdmin = pages === null || pages.includes('admin');
@@ -31,13 +30,13 @@ export default function Dashboard({ coreApi }) {
     <ProjectTabs rememberAs={`${manifest.id}.main`} moduleId={manifest.id}>
       {(selection) => (
         <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-          <div style={subBar} role="tablist">
+          <div className="mff-tabs mff-subtabs" role="tablist">
             {canRun && (
-              <button type="button" role="tab" aria-selected={current === 'app'} style={subTab(current === 'app')} onClick={() => setTab('app')}>
+              <button type="button" role="tab" className="mff-tab" aria-selected={current === 'app'} onClick={() => setTab('app')}>
                 CCP4i2
               </button>
             )}
-            <button type="button" role="tab" aria-selected={current === 'settings'} style={subTab(current === 'settings')} onClick={() => setTab('settings')}>
+            <button type="button" role="tab" className="mff-tab" aria-selected={current === 'settings'} onClick={() => setTab('settings')}>
               Settings
             </button>
             <span style={{ display: 'inline-flex', alignItems: 'center', marginLeft: 6 }}>
