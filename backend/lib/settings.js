@@ -18,7 +18,7 @@ const KEYS = {
 };
 
 function readConfig(coreApi) {
-  const cfg = (coreApi.getModuleConfig && coreApi.getModuleConfig()) || {};
+  const cfg = coreApi.getModuleConfig() || {};
   const abs = (v) => (typeof v === 'string' && path.isAbsolute(v.trim()) ? path.resolve(v.trim()) : null);
   return {
     appDir: abs(cfg.APP_DIR),

@@ -17,6 +17,7 @@ function ServerChip({ server }) {
 function MyServer({ coreApi, canWrite }) {
   const { api, usePageState, dates } = coreApi;
   const { HelpIcon, HelpTip, module } = helpComponents(coreApi);
+  const { LogViewer } = coreApi.ui;
   const tip = (tipKey, text) => <HelpTip module={module} tab="ccp4i2" tipKey={tipKey} anchor="settings-tab">{text}</HelpTip>;
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
@@ -94,9 +95,9 @@ function MyServer({ coreApi, canWrite }) {
           </div>
           {!canWrite && <p style={muted}>Read-only access: you can see your server but not start or stop it.</p>}
           {showLog && (
-            <pre style={{ marginTop: 10, maxHeight: 300, overflow: 'auto', fontSize: 11, background: 'var(--surface-alt)', padding: 8, borderRadius: 4, whiteSpace: 'pre-wrap' }}>
-              {log || '(empty)'}
-            </pre>
+            <div style={{ marginTop: 10 }}>
+              <LogViewer text={log} empty="(empty)" label="Your CCP4i2 server log" />
+            </div>
           )}
         </>
       )}

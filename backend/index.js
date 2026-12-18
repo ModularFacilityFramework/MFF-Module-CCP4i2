@@ -91,35 +91,27 @@ module.exports = function register(coreApi) {
   });
 
   // --- sign-in for the proxied app ------------------------------------------
-  if (typeof coreApi.registerIdentifiedRoute === 'function') {
-    coreApi.registerIdentifiedRoute('/app', {
-      identify: async (req) => sessions.identify(req),
-      page: 'run'
-    });
-  } else {
-    log.error('[ccp4i2] this core has no registerIdentifiedRoute: the CCP4i2 app cannot be shown');
-  }
-  if (typeof coreApi.onUserSignOut === 'function') {
-    coreApi.onUserSignOut(async ({ userId }) => sessions.endUser(Number(userId)));
-  }
+  coreApi.registerIdentifiedRoute('/app', {
+    identify: async (req) => sessions.identify(req),
+    page: 'run'
+  });
+  coreApi.onUserSignOut(async ({ userId }) => sessions.endUser(Number(userId)));
   // CCP4i2 runs as the server account named like the MFF username. After a
   // rename, stop the server that runs as the old account and end the frame's
   // sessions; the next start uses the account with the new name.
-  if (typeof coreApi.onUsernameChange === 'function') {
-    coreApi.onUsernameChange(async ({ userId, from, dryRun }) => {
-      if (dryRun) return undefined;
-      const id = Number(userId);
-      sessions.endUser(id);
-      const s = servers.raw(id);
-      // Core gives a handler 15 s: stop in the background (the server leaves
-      // the list at once, so the next start uses the new name).
-      if (s) {
-        servers.stop(id, s.username || from, 'MFF username changed')
-          .catch((err) => log.error(`[ccp4i2] stop after a username change: ${err.message}`));
-      }
-      return undefined;
-    });
-  }
+  coreApi.onUsernameChange(async ({ userId, from, dryRun }) => {
+    if (dryRun) return undefined;
+    const id = Number(userId);
+    sessions.endUser(id);
+    const s = servers.raw(id);
+    // Core gives a handler 15 s: stop in the background (the server leaves
+    // the list at once, so the next start uses the new name).
+    if (s) {
+      servers.stop(id, s.username || from, 'MFF username changed')
+        .catch((err) => log.error(`[ccp4i2] stop after a username change: ${err.message}`));
+    }
+    return undefined;
+  });
 
   const router = express.Router();
 
@@ -300,8 +292,7 @@ module.exports = function register(coreApi) {
       const mods = await coreApi.getModulesForUser({ id: u.id, username: u.username, email: u.email, group_id: u.group_id, roles: u.roles || [] });
       if (!Array.isArray(mods) || !mods.some((m) => m.id === manifest.id)) return false;
       // Using CCP4i2 changes things, so it needs write on page run.
-      if (typeof coreApi.hasPage === 'function') return !!(await coreApi.hasPage(u.id, 'run', { level: 'write' }));
-      return true;
+      return !!(await coreApi.hasPage(u.id, 'run', { level: 'write' }));
     } catch {
       return true; // cannot tell: keep it running
     }
@@ -331,12 +322,10 @@ module.exports = function register(coreApi) {
   }, 5000).unref();
 
   // This module's part of core's daily report.
-  if (coreApi.registerDailyReport) {
-    try {
-      coreApi.registerDailyReport(createDailyReport({ config, servers, pool }), { area: 'computing' });
-    } catch (err) {
-      log.error(`[ccp4i2] daily report not registered: ${err.message}`);
-    }
+  try {
+    coreApi.registerDailyReport(createDailyReport({ config, servers, pool }), { area: 'computing' });
+  } catch (err) {
+    log.error(`[ccp4i2] daily report not registered: ${err.message}`);
   }
 
   return {

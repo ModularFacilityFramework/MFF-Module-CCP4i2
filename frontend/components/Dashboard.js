@@ -14,16 +14,15 @@ export default function Dashboard({ coreApi }) {
   const { usePageState } = coreApi;
   const { ProjectTabs } = coreApi.ui;
   const { HelpIcon, module } = helpComponents(coreApi);
-  const access = coreApi.useModuleAccess ? coreApi.useModuleAccess(manifest.id) : { loading: false, pages: null };
+  const access = coreApi.useModuleAccess(manifest.id);
   const [tab, setTab] = usePageState(`${manifest.id}.main.tab`, 'app', TABS);
 
   if (access.loading) return <div style={loading}>Loading...</div>;
   const pages = access.pages;
   const canRun = pages === null || pages.includes('run');
   const isAdmin = pages === null || pages.includes('admin');
-  // Read-only access to a page (core v0.1.328): look, but change nothing.
-  // An older core has no canWrite: everything is writable.
-  const canWrite = (key) => (typeof access.canWrite === 'function' ? !!access.canWrite(key) : true);
+  // Read-only access to a page: look, but change nothing.
+  const canWrite = (key) => !!access.canWrite(key);
   const runWrite = canRun && canWrite('run');
   const adminWrite = isAdmin && canWrite('admin');
   const current = !canRun ? 'settings' : tab;
